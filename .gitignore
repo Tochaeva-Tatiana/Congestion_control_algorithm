@@ -1,0 +1,61 @@
+# ns-3: generated build directories and configuration
+/build/
+/cmake-cache*/
+/cmake-build-*/
+/fresh-ucrt/
+/.lock-ns3*
+/.ns3rc
+/compile_commands.json
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/CTestTestfile.cmake
+**/Testing/
+
+# Compiled C/C++ files
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.gcda
+*.gcno
+*.gcov
+
+# Experiment measurements and generated plots
+/data/
+/results/
+# Older generated output locations
+/experiments/
+
+# Python environments and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Local editor and operating system files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local secrets
+.env
+.env.*
+!.env.example
