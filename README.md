@@ -1,121 +1,113 @@
-# V11 / Westwood+: сборка C++, эксперимент, один график
+# Инструкция по запуску проекта с алгоритмами управления перегрузкой/ ns-3 V11
 
-Пользовательских Python-обёрток запуска и сборки больше нет. CMake собирает ns-3 и стенд компилятором C++. Затем непосредственно запускается полученный исполняемый файл. Python используется отдельной командой только для рисунка.
+Все команды выполняются в терминале Linux (Ubuntu) или Ubuntu в WSL, из корня проекта. 
 
-Четыре панели раньше появились из-за `plt.subplots(2, 2)` в моём построителе. Сейчас сохранён один график: полезная скорость приёмника (goodput) от времени. Он показывает объём полезных данных, получаемый приложением за единицу времени. Остальные измерения остаются в CSV и не рисуются. Усреднения, сглаживания, проверки, автоматического анализа и сравнений в Python-коде нет.
+## 1. Настроить сборку
 
-## Среда
-
-Команды ниже выполняются в Linux/WSL, в терминале Bash, из корня распакованного `westwood-v11`. Это не команды PowerShell. Нужны CMake, GCC/G++ >= 10.1, make, pkg-config и Python 3 для инфраструктуры ns-3 и построения рисунка. В Ubuntu/Debian зависимости можно установить так:
+Выполните один раз после распаковки:
 
 ```bash
-sudo apt update
-sudo apt install build-essential cmake pkg-config python3 python3-matplotlib
+chmod +x ns3
+
+./ns3 configure --build-profile=release --disable-examples --disable-tests \
+  --enable-modules='core;network;stats;bridge;traffic-control;internet;point-to-point;applications'
 ```
 
-В среде подготовки архива Linux/WSL не установлен и CMake недоступен. Поэтому здесь не заявляется успешная Linux-сборка. Изменённый C++ entry point собран доступным Windows GCC; автоматическое создание CSV-каталога и построение одного рисунка выполнены на нём. Linux-команды основаны на CMake-файлах этой версии проекта.
-
-## 1. Настроить сборку ns-3
+## 2. Собрать проект
 
 ```bash
-cmake -S . -B cmake-cache-linux \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
-  -DNS3_EXAMPLES=OFF -DNS3_TESTS=OFF \
-  -DNS3_PYTHON_BINDINGS=OFF -DNS3_WARNINGS_AS_ERRORS=OFF \
-  -DNS3_SQLITE=OFF -DNS3_GSL=OFF \
-  -DNS3_ENABLED_MODULES='core;network;stats;bridge;traffic-control;internet;point-to-point;applications'
+./ns3 build scratch/test-stand/test-stand
 ```
 
-## 2. Собрать стенд и необходимые библиотеки ns-3
-
-```bash
-cmake --build cmake-cache-linux --target scratch_test-stand_test-stand --parallel 4
-```
-
-Имя цели получается из `scratch/CMakeLists.txt`. При указанном профиле Release и VERSION=3.43 исполняемый файл называется:
+При успешной сборке получается исполняемый файл:
 
 ```text
 build/scratch/test-stand/ns3.43-test-stand
 ```
 
-Старая папка с Windows-объектами и старый CMake-кэш не нужны. В исходниках удалена добавленная ранее обязательная линковка libpcap в корневом CMakeLists: в выбранной V11 сценарий PCAP E не подключён, для UDP-фона A-D эта зависимость не требуется. Папка `examples` включена в архив, поскольку корневой CMake всегда посещает её CMakeLists, даже при отключённых примерах.
+Если изменили исходные файлы .cc или .h, повторите команду сборки.
 
-## 3. Запустить C++-эксперимент
+## 3. Этапы проведения экспериметов
 
-Без фонового шума:
+Из корня проекта:
 
 ```bash
 ./build/scratch/test-stand/ns3.43-test-stand \
-  --tcpAlgo=WestwoodPlusCustom --dur=30 \
-  --rate=10Mbps --delay=10ms --pkt=1000 --tick=20 \
+  --tcpAlgo=WestwoodPlusCustom \
+  --dur=30 \
+  --rate=10Mbps \
+  --delay=10ms \
+  --pkt=1000 \
+  --tick=20 \
   --noise=None
 ```
 
-С постоянным шумом 3 Мбит/с:
+Программа сама создаёт папку с названием алгоритма и временной отметкой запуска.
 
-```bash
-./build/scratch/test-stand/ns3.43-test-stand \
-  --tcpAlgo=WestwoodPlusCustom --dur=30 \
-  --rate=10Mbps --delay=10ms --pkt=1000 --tick=20 \
-  --noise=A --A=3
-```
+## 4. Какие параметры можно менять
 
-| Параметр | Смысл |
+| Параметр | Значение и единицы |
 |---|---|
-| --tcpAlgo | WestwoodPlusCustom, WestwoodPlus, NewReno или Cubic |
-| --dur | Длительность моделирования, секунды |
-| --rate | Ёмкость канала |
-| --delay | Задержка канала в одну сторону |
-| --pkt | MSS, байты |
-| --tick | Период записи данных, миллисекунды; не период работы алгоритма TCP |
-| --noise=None | Выключить фон |
-| --noise=A --A=3 | Постоянный фон, 3 Мбит/с |
-| --noise=B --B=6 --Bstart=2 | Ступенчатый фон |
-| --noise=C --C1=2 --C2=6 --Cper=0.5 | Периодический фон |
-| --noise=D --Dnp=30 --Dint=0.01 --Dseed=17 | Пуассоновский фон |
-| --seed=11 --run=3 | Случайность ns-3 |
-| --delAck=2 --sack=1 | Настройки ACK и SACK |
-| --outputDir=data | Корневой каталог для исходных CSV |
+| --tcpAlgo=WestwoodPlusCustom | Собственная реализация Westwood+ |
+| --tcpAlgo=WestwoodPlus | Штатная реализация ns-3 для сравнения |
+| --tcpAlgo=NewReno | TCP NewReno |
+| --tcpAlgo=Cubic | TCP Cubic |
+| --dur=30 | Длительность моделирования, секунды |
+| --rate=10Mbps | Пропускная способность канала, здесь 10 Мбит/с |
+| --delay=10ms | Задержка канала в одну сторону |
+| --pkt=1000 | MSS, байты |
+| --tick=20 | Период записи измерений, миллисекунды |
+| --noise=None | Выключить фоновый шум |
+| --seed=11 --run=3 | Параметры случайности ns-3 |
+| --delAck=2 | Настройка количества сегментов для delayed ACK |
+| --sack=1 | Включить SACK; 0 — выключить |
+| --outputDir=data | Корневой каталог исходных результатов |
 
-Запускайте исполняемый файл из корня проекта. Он сам создаёт новую папку:
 
-```text
-data/WestwoodPlusCustom/<дата_и_время>/
-```
+## 5. Куда попадают результаты каждого эксперимента
 
-В неё записываются `experiment_data.csv` с числовыми измерениями и `experiment_metadata.csv` с характеристиками опыта. Имя алгоритма, время запуска, длительность, канал, шум и другие параметры сохраняет сам C++-код. Дополнительные файлы фонового источника, если он включён, также попадают в эту папку.
-
-В данных находятся `time_s`, `cwnd_bytes`, `ssthresh_bytes`, `bytes_in_flight`, `rtt_s`, `estimated_bandwidth_bps`, `received_bytes`, `goodput_bps`. Goodput записывается как 8 * приращение received_bytes / прошедшее время. Все скорости в CSV — бит/с, время — секунды, размеры — байты. Файл содержит измерения выбранного соединения, а не сопоставление нескольких алгоритмов.
-
-После окончания программа печатает пути к CSV и готовую команду Python для этого опыта. Название метода для рисунка берётся из метаданных, а не задаётся повторно вручную.
-
-## 4. Отдельно построить один рисунок
-
-Matplotlib установлен командой из раздела «Среда». Построить рисунок, подставив напечатанную программой временную отметку:
-
-```bash
-python3 plot_experiments.py 'data/WestwoodPlusCustom/<дата_и_время>'
-```
-
-Скрипт читает два CSV и рисует одну линию goodput. Для оси Y бит/с переводятся в Мбит/с. Предел времени берётся из `duration_s`. Результат:
+При стандартном --outputDir=data:
 
 ```text
-results/WestwoodPlusCustom/<дата_и_время>.png
+westwood-v11/
+  data/
+    WestwoodPlusCustom/
+      <дата_и_время_запуска>/
+        experiment_data.csv
+        experiment_metadata.csv
+    WestwoodPlus/
+      <дата_и_время_запуска>/
+        ...
+    NewReno/
+      <дата_и_время_запуска>/
+        ...
+  results/
+    WestwoodPlusCustom/
+      <дата_и_время_запуска>.png
+    WestwoodPlus/
+      <дата_и_время_запуска>.png
+    NewReno/
+      <дата_и_время_запуска>.png
 ```
 
-Заново построенный тот же опыт заменяет его PNG. Новый опыт получает другую временную отметку. Кратковременные всплески прикладного goodput возможны при выдаче ранее накопленных TCP-данных приложению; график не является измерением физической скорости линии.
+Каждый запуск создаёт новую папку. Все сценарии одного алгоритма сохраняются внутри папки этого алгоритма.
 
-## Знакомый интерфейс ./ns3
+experiment_data.csv — числовые измерения.
 
-Вместо прямых CMake-команд можно использовать штатный интерфейс ns-3:
+experiment_metadata.csv — характеристики опыта.
+График TCP строится по двум experiment_*.csv.
+
+## 6. Построить график
+
+После эксперимента скопируйте напечатанную программой команду. Общий вид:
 
 ```bash
-chmod +x ns3
-./ns3 configure --build-profile=release --disable-examples --disable-tests \
-  --enable-modules='core;network;stats;bridge;traffic-control;internet;point-to-point;applications'
-./ns3 build scratch_test-stand_test-stand
-./ns3 run 'scratch/test-stand/test-stand --tcpAlgo=WestwoodPlusCustom --dur=30 --noise=None'
+python3 plot_experiments.py 'data/WestwoodPlusCustom/<дата_и_время_запуска>'
 ```
 
-`./ns3` — штатная служебная программа самого симулятора, написанная на Python. Собственная обёртка `run_experiments.py` удалена. Если нужен запуск без этого штатного интерфейса, используйте прямые CMake-команды и C++-файл из пунктов 1–3.
+Программа рисует график: полезная скорость приёмника (Мбит/с) от времени (с).
+График сохраняется относительно папки самого скрипта:
+
+```text
+results/<название_алгоритма>/<дата_и_время_запуска>.png
+```
